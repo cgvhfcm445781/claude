@@ -453,21 +453,36 @@ def main():
     else:
         normal = []
     # 急落リバウンド: シグナルが出たら、下げた順に空き枠の分だけ（割安株・順張りより優先）
-    crash_c = []
+    crash_c, switched = [], []
     if crash:
         held = set(pf.loc[pf['種類'] == '急落', 'コード'])
         room = cfg['急落の最大銘柄数'] - len(held)
-        # 割安株・順張りで持っている銘柄も買い増ししない（同じ銘柄に資金が偏るので、次の順位を使う）
-        for j, (_, r) in enumerate(c[~c['ticker'].isin(set(pf['コード']))].head(max(room, 0)).iterrows()):
-            crash_c.append(('急落', r, asof + pd.Timedelta(weeks=HOLD_WEEKS), f"急落{j + 1}位・4週{r.ret4:+.1f}%"))
-    if crash_c:
+        normal_held = set(pf.loc[pf['種類'].isin(['割安株', '順張り']), 'コード'])
+        for j, (_, r) in enumerate(c[~c['ticker'].isin(held)].head(max(room, 0)).iterrows()):
+            info = f"急落{j + 1}位・4週{r.ret4:+.1f}%"
+            if r['ticker'] in normal_held:
+                switched.append((r, info))   # 割安株・順張りで持っている銘柄は売らずに急落銘柄に切り替える
+            else:
+                crash_c.append(('急落', r, asof + pd.Timedelta(weeks=HOLD_WEEKS), info))
+    if crash_c or switched:
         # 乗り換え（バックテストの前提）: 急落銘柄の枠が埋まる割合だけ、割安株・順張りを順位の低いものから売って資金を回す
         normal = []
-        frac = min(1.0, (len(held) + len(crash_c)) / cfg['急落の最大銘柄数'])
+        nh = pf[pf['種類'].isin(['割安株', '順張り'])]
+        n_sell = int(np.ceil(len(nh) * min(1.0, (len(held) + len(crash_c) + len(switched)) / cfg['急落の最大銘柄数'])))
+        for r, info in switched:
+            i = pf.index[pf['コード'] == r['ticker']][0]
+            o = pf.loc[i]
+            act_sell.append(f"・{show(o)}（{o['種類']}→急落に切り替え。{info}）→ 売らずに持ち続け、"
+                            f"翌営業日の始値の+{TARGET:.0%}に売り指値")
+            d = prices.get(o['コード'])
+            hist.append(close_row(o, d['Close'].iloc[-1] if d is not None else np.nan, asof, '急落に切り替え（継続保有）'))
+            pf.loc[i, ['種類', 'シグナル日', '買付日', '買値', '利確価格', '売り期限', '状態']] = \
+                ['急落', f"{asof:%Y-%m-%d}", np.nan, np.nan, np.nan, f"{asof + pd.Timedelta(weeks=HOLD_WEEKS):%Y-%m-%d}", '買い予定']
+            n_sell -= 1
         rank = {**{t: k for k, t in enumerate(v['ticker'])}, **{t: k for k, t in enumerate(m['ticker'])}}
         nh = pf[pf['種類'].isin(['割安株', '順張り'])]
         nh = nh.assign(_rk=nh['コード'].map(rank).fillna(PICK_N)).sort_values('_rk', ascending=False)
-        for i, r in nh.head(int(np.ceil(len(nh) * frac))).iterrows():
+        for i, r in nh.head(max(n_sell, 0)).iterrows():
             act_sell.append(f"・{show(r)}（{r['種類']}）→ 翌営業日の寄り付きで売り（急落リバウンドへ乗り換え）")
             d = prices.get(r['コード'])
             hist.append(close_row(r, d['Close'].iloc[-1] if d is not None else np.nan, asof, '急落へ乗り換え'))
