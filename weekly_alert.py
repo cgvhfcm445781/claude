@@ -98,9 +98,10 @@ def code_to_ticker(code):
 
 
 def update_fin():
-    """決算データ（J-Quants Light）: 保存済みのデータに、足りない日の分だけ追加取得する"""
+    """決算データ（J-Quants Light）: 保存済みのデータに、まだ取得していない日の分だけ追加取得する"""
     key = os.environ.get('JQUANTS_API_KEY', '')
     path = os.path.join(JQ_DIR, 'fin_summary.parquet')
+    done_path = os.path.join(JQ_DIR, 'fin_done.json')
     fin = pd.read_parquet(path)
     if not key:
         print("⚠ JQUANTS_API_KEY が未設定のため、保存済みの決算データだけで計算します")
@@ -108,19 +109,38 @@ def update_fin():
     from jquantsapi import ClientV2
     cli = ClientV2(api_key=key)
     today = pd.Timestamp.now(tz='Asia/Tokyo').tz_localize(None).normalize()
-    new = []
-    for d in pd.bdate_range(pd.to_datetime(fin['DiscDate']).max() + pd.Timedelta(days=1), today):
+    # 取得に成功した日を記録し、エラーで取れなかった日は次回また取りに行く（取りこぼしで穴が開かないように）
+    if os.path.exists(done_path):
+        done = set(json.load(open(done_path)))
+    else:   # 初回: 2026年7月までは取得済み。それ以降はデータがある日だけ取得済みとみなし、穴の開いた日を取り直す
+        done = {d.strftime('%Y%m%d') for d in pd.bdate_range('2016-01-01', '2026-07-31')}
+        done |= {d.strftime('%Y%m%d') for d in pd.to_datetime(fin['DiscDate']).unique()}
+    todo = [d for d in pd.bdate_range(today - pd.Timedelta(days=400), today) if d.strftime('%Y%m%d') not in done]
+    print(f"J-Quants 決算: これから取得 {len(todo)} 日")
+    new, n_err = [], 0
+    for d in todo:
+        ds = d.strftime('%Y%m%d')
         try:
-            x = cli.get_fin_summary(date_yyyymmdd=d.strftime('%Y%m%d'))
-            if len(x):
-                new.append(x)
+            x = cli.get_fin_summary(date_yyyymmdd=ds)
+            n_err = 0
         except Exception as e:
             print(f"⚠ 決算 {d:%Y-%m-%d}: {str(e)[:120]}")
+            n_err += 1
+            if n_err >= 5:
+                print("⚠ 連続してエラーになったため決算の取得を中断します（次回の実行で続きを取得）")
+                break
+            time.sleep(1.1)
+            continue
+        if x is not None and len(x):
+            new.append(x)
+        if d < today:
+            done.add(ds)   # 当日分は後から開示が増えるので記録しない
         time.sleep(1.1)   # Lightプランの上限(60回/分)に収める
     if new:
         fin = pd.concat([fin] + new, ignore_index=True)
         fin = fin.astype({c: 'string' for c in fin.columns if fin[c].dtype == object}).drop_duplicates()
         fin.to_parquet(path, index=False)
+    json.dump(sorted(done), open(done_path, 'w'))
     print(f"J-Quants 決算の追加取得: {sum(len(x) for x in new)} 件")
     return fin
 
