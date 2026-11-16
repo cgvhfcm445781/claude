@@ -281,6 +281,21 @@ def add_fundamentals(f, fin, mar, asof):
 CONFIG_PATH = 'alert_config.json'
 
 
+def recent_down_revisions(fin, asof, days=28):
+    """直近 days 日に業績予想を下方修正した銘柄（同じ決算期の会社予想の営業利益、なければ純利益が前回の開示より3%超下がった）"""
+    q = fin.copy()
+    for c in ['FOP', 'FNP']:
+        q[c] = pd.to_numeric(q[c], errors='coerce')
+    q['DiscDate'] = pd.to_datetime(q['DiscDate'])
+    q = q[(q['CurPerType'] != 'FY') | (q['DocType'] == 'EarnForecastRevision')]
+    q = q[q['DiscDate'] <= asof]
+    q['fc'] = q['FOP'].where(q['FOP'].notna(), q['FNP'])
+    q = q.dropna(subset=['fc']).sort_values(['Code', 'CurFYEn', 'DiscDate', 'DiscTime'])
+    q['prev'] = q.groupby(['Code', 'CurFYEn'])['fc'].shift()
+    hit = q[(q['fc'] < q['prev'] - q['prev'].abs() * 0.03) & (q['DiscDate'] > asof - pd.Timedelta(days=days))]
+    return {code_to_ticker(c): dt for c, dt in zip(hit['Code'], hit['DiscDate'])}
+
+
 def load_config():
     """資金: 戦略に使う総額（円）。0 なら資金の制限なしで全銘柄を通知
     単元株数: 100（通常の売買）または 1（S株・かぶミニなど1株単位の売買）
@@ -398,6 +413,10 @@ def main():
     crash = nk4 <= CRASH_TH
     c = u.assign(r4rank=u['ret4'].rank(pct=True))
     c = c[c['r4rank'] <= LOSER_PCT].sort_values('ret4')
+    # 直近4週に業績予想を下方修正した銘柄は急落リバウンドの候補から外し、次の順位を繰り上げる（検証で成績が少し上がった）
+    revised = recent_down_revisions(fin, asof)
+    c_revised = c[c['ticker'].isin(revised)]
+    c = c[~c['ticker'].isin(revised)]
     k = int(np.ceil((asof - REBALANCE_ANCHOR).days / 91))
     next_reb = REBALANCE_ANCHOR + pd.Timedelta(weeks=13 * max(k, 0))
     is_reb = abs((asof - next_reb).days) <= 3
@@ -560,6 +579,12 @@ def main():
     lines.append(f"■ 急落リバウンド: 日経平均の4週騰落 {nk4:+.1f}%（発動 {CRASH_TH}%以下） / VIX {vix_w.iloc[-1]:.1f}"
                  f"{'（ピークアウト済み）' if vix_off else ''} → {'🚨シグナルあり' if crash else 'シグナルなし'}")
     lines.append(f"■ 割安株・順張りの入れ替え: {'🔁 今週' if is_reb else f'次回 {next_reb:%Y-%m-%d} の引け後'}")
+    if crash and len(c_revised):
+        top = set(pd.concat([c, c_revised]).sort_values('ret4')['ticker'].head(cfg['急落の最大銘柄数']))
+        ex = c_revised[c_revised['ticker'].isin(top)]
+        if len(ex):
+            lines.append("■ 急落の候補から外した銘柄（直近4週に業績予想を下方修正 → 次の順位を繰り上げ）")
+            lines += [f"・{nm(r)} 4週{r.ret4:+.1f}%（下方修正 {revised[r.ticker]:%m/%d}）" for _, r in ex.iterrows()]
     lines.append('')
     lines.append("■ 保有中（買値は約定した日の始値で記録。実際と違うときは portfolio.csv を編集）")
     for kind in ('急落', '割安株', '順張り'):
