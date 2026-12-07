@@ -79,6 +79,10 @@ def technical(P):
     low20 = L.rolling(20).min().shift(1)
     high20 = H.rolling(20).max().shift(1)
     F['ssl_sweep'] = ((L < low20) & (C > low20)).astype(float)
+    for n in (10, 40, 60):
+        lown = L.rolling(n).min().shift(1)
+        F[f'ssl_sweep{n}'] = ((L < lown) & (C > lown)).astype(float)
+    F['sweep_depth'] = ((low20 - L) / a).where(F['ssl_sweep'] > 0, 0.0)   # どれだけ深く割り込んだか（ATR単位）
     F['bsl_sweep'] = ((H > high20) & (C < high20)).astype(float)
     # 市場構造の転換(MSS): 直近5日以内に20日安値を付けた後、直近5日の高値を終値で上抜け
     recent_low = (L <= L.rolling(20).min()).rolling(5).max() > 0
@@ -214,7 +218,7 @@ def build(start=None, markets=('0111', '0112'), with_targets=True):
     # 翌日の値動き検証に使う生の値（指値・逆指値のシミュレーション用）
     if with_targets:
         for k in ('Open', 'High', 'Low', 'Close'):
-            for h in range(1, 6):
+            for h in range(1, 11):
                 feats[f'n{h}_{k[0].lower()}'] = P[k].shift(-h) / P['Close'] - 1
     cols = [c for c in P['Close'].columns if c in set(codes)]
     long = pd.concat({k: v[cols].stack(future_stack=True) for k, v in feats.items()}, axis=1)

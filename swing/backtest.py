@@ -87,6 +87,9 @@ EXITS = {
     'h5_sl_atr3': dict(mode='hold', h=5, stop='atr3'),
     'h5_sl_atr2_tp_atr3': dict(mode='hold', h=5, stop='atr2', tp='atr3'),
     'h5_sl5_tp10': dict(mode='hold', h=5, stop=0.05, tp=0.10),
+    'h7_sl_atr3': dict(mode='hold', h=7, stop='atr3'),
+    'h10': dict(mode='hold', h=10),
+    'h10_sl_atr3': dict(mode='hold', h=10, stop='atr3'),
     'h5_lim1_sl_atr2': dict(mode='hold', h=5, stop='atr2', limit=0.01),
 }
 HOLD_DAYS = {k: (v.get('h', 1)) for k, v in EXITS.items()}

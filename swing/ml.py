@@ -12,7 +12,7 @@ import pandas as pd
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from backtest import tradable
 
-EXCLUDE_PREFIX = ('y_', 'n1_', 'n2_', 'n3_', 'n4_', 'n5_')
+EXCLUDE_PREFIX = ('y_',) + tuple(f'n{i}_' for i in range(1, 11))
 EXCLUDE = {'date', 'code', 'close', 'raw_close', 'atr', 'name', 'market', 'value20', 'sec_r20'}
 PARAMS = dict(objective='regression', learning_rate=0.03, num_leaves=31, min_child_samples=200,
               feature_fraction=0.7, bagging_fraction=0.7, bagging_freq=1, lambda_l2=10.0, verbose=-1, n_jobs=4)

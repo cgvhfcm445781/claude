@@ -114,7 +114,7 @@ def evaluate_past(P, cfg):
             continue   # まだ結果が出ていない
         c0 = C[r['code']].iloc[i]
         rec = {'atr_pct': r['atr_pct']}
-        for j in range(1, 6):
+        for j in range(1, 11):
             k = min(i + j, len(dates) - 1)
             for f, col in (('o', 'Open'), ('h', 'High'), ('l', 'Low'), ('c', 'Close')):
                 rec[f'n{j}_{f}'] = P[col][r['code']].iloc[k] / c0 - 1 if i + j < len(dates) else np.nan
