@@ -62,6 +62,9 @@ def main():
         lines.append(' / '.join(f"{k}: {v:.2f}" if isinstance(v, float) else f"{k}: {v}" for k, v in m.items()))
         t = pd.DataFrame({'r': r, 'm': base.loc[idx, 'date'].dt.to_period('M')}).dropna()
         mon = t.groupby('m')['r'].agg(['count', 'mean'])
+        yr = t.assign(y=t['m'].dt.year).groupby('y')['r'].agg(['count', 'mean'])
+        lines += ['', '| 年 | 件数 | 平均% |', '|---|---|---|']
+        lines += [f"| {k} | {int(v['count'])} | {v['mean'] * 100:+.2f} |" for k, v in yr.iterrows()]
         lines += ['', '| 月 | 件数 | 平均% |', '|---|---|---|']
         lines += [f"| {k} | {int(v['count'])} | {v['mean'] * 100:+.2f} |" for k, v in mon.iterrows()]
     lines += ['', '## ルール戦略ランキング（Sharpe上位25、取引100件以上）', '',

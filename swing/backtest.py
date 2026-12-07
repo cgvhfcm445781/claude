@@ -119,7 +119,12 @@ STRATEGIES = {
     # --- ICT ---
     'ict_ssl_sweep': lambda d: S(d.ssl_sweep > 0, d.clv),
     'ict_ssl_sweep_uptrend': lambda d: S((d.ssl_sweep > 0) & (d.dma200 > 0), d.clv),
-    # v1 採用: 流動性スイープを最優先、なければ短期の売られすぎ（いずれも200日線より上）
+    # v2 採用（2026-12-07, 5年データで再検証）: 割安(PER12倍未満) × 流動性スイープ × 200日線より上
+    'v2_value_sweep': lambda d: S((d.per > 0) & (d.per < 12) & (d.ssl_sweep > 0) & (d.dma200 > 0), d.clv),
+    'v2_value15_sweep': lambda d: S((d.per > 0) & (d.per < 15) & (d.ssl_sweep > 0) & (d.dma200 > 0), d.clv),
+    'value_sweep_light_margin': lambda d: S((d.per > 0) & (d.per < 12) & (d.ssl_sweep > 0) & (d.dma200 > 0)
+                                            & (d.long_days < 5), d.clv),
+    # 旧 v1 候補: 流動性スイープを最優先、なければ短期の売られすぎ（いずれも200日線より上）
     'v1_sweep_then_oversold': lambda d: S(((d.ssl_sweep > 0) | (d.rsi2 < 10) | (d.bb_z < -2)) & (d.dma200 > 0),
                                           d.ssl_sweep * 10 + d.clv),
     'ict_fvg_retest': lambda d: S((d.fvg_bull_retest > 0) & (d.dma25 > 0), d.clv),
@@ -184,6 +189,15 @@ def run_rules(df, exits=None, strategies=None, min_value=3e8):
         m['trades'] = m['trades'] / base.groupby('date').size().mean() * TOP_N
         rows.append({'strategy': '_benchmark_all', 'exit': e, **m})
     return pd.DataFrame(rows)
+
+
+def yearly(df, strategy, exit_name, min_value=3e8, n=TOP_N):
+    base = df[tradable(df, min_value)]
+    cond, score = STRATEGIES[strategy](base)
+    idx = pick(base, cond, score, n)
+    r = exit_returns(base.loc[idx], **EXITS[exit_name])
+    return r.groupby(base.loc[idx, 'date'].dt.year).agg(['count', 'mean'])
+
 
 
 if __name__ == '__main__':

@@ -1,17 +1,20 @@
 {
-  "version": "v1-2026-12-07",
+  "version": "v2-2026-12-07",
   "strategy": {
     "type": "rule",
-    "name": "ict_ssl_sweep_uptrend",
-    "exit": "h5_sl_atr3",
-    "label": "ICT流動性スイープ（20日安値を割って戻す）×200日線より上／翌日寄り買い→5営業日目大引売り・ATR×3逆指値"
+    "name": "v2_value_sweep",
+    "exit": "h10_sl_atr3",
+    "label": "割安(PER12倍未満)×ICT流動性スイープ(20日安値を割って戻す)×200日線より上／翌日寄り買い→10営業日目大引売り・ATR×3逆指値"
   },
   "top_n": 5,
-  "markets": ["0111", "0112"],
+  "markets": [
+    "0111",
+    "0112"
+  ],
   "min_value": 300000000,
   "min_price": 300,
   "max_price": null,
   "regime_filter": null,
-  "history_years": 5,
+  "history_years": 3,
   "backfill_days_per_run": 0
 }
