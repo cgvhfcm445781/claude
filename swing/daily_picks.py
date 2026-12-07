@@ -67,7 +67,9 @@ def score_today(df, cfg):
         today = df[df['date'] == latest]
         today = today[bt.tradable(today.assign(n1_o=0.0), cfg['min_value'], cfg['min_price'], cfg.get('max_price'))]
         cond, score = bt.STRATEGIES[st['name']](today)
-        return today[cond.fillna(False)].assign(score=score).sort_values('score', ascending=False), latest
+        # 先にスコアを付けてから絞り込む（候補が0件のときに空の表へ代入すると行がずれるため）
+        today = today.assign(score=score)
+        return today[cond.fillna(False)].sort_values('score', ascending=False), latest
     # 機械学習: 保存済みの全期間で学習し、今日の銘柄を予測
     import ml
     hist = ml.prep(df[bt.tradable(df.assign(n1_o=df['n1_o'].fillna(0.0)), cfg['min_value'], cfg['min_price'])])
@@ -235,4 +237,14 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    try:
+        main()
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        # 計算が止まったことが分かるように、エラーの要点を Discord にも送る（GitHub Actions は失敗扱いのまま）
+        try:
+            notify.send(f"⚠ スイング推奨の計算でエラーが起きました（今日の推奨は出ていません）\n{type(e).__name__}: {str(e)[:300]}")
+        except BaseException:
+            pass
+        raise
