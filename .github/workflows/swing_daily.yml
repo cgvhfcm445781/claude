@@ -1,0 +1,40 @@
+name: Swing Daily Picks
+
+on:
+  workflow_dispatch:
+  schedule:
+    # 日本時間 平日18:15（J-Quantsの当日株価が出た後）= UTC 09:15 月〜金
+    - cron: '15 9 * * 1-5'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: swing-daily
+  cancel-in-progress: false
+
+jobs:
+  picks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: 依存パッケージ
+        run: pip install -r swing/requirements.txt
+      - name: 銘柄選定と通知
+        env:
+          JQUANTS_API_KEY: ${{ secrets.JQUANTS_API_KEY }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: python -u swing/daily_picks.py
+      - name: 結果をコミット
+        if: always()
+        run: |
+          git config --local user.email "actions@github.com"
+          git config --local user.name "GitHub Actions"
+          git add swing/data swing/reports
+          git diff --staged --quiet && echo "変更なし" && exit 0
+          git commit -m "スイング推奨: データと結果を更新 $(TZ=Asia/Tokyo date +'%Y-%m-%d %H:%M')"
+          for i in 1 2 3; do git pull --rebase origin ${GITHUB_REF_NAME} && git push origin HEAD:${GITHUB_REF_NAME} && break; sleep 5; done

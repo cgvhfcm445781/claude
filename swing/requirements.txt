@@ -1,0 +1,8 @@
+jquants-api-client>=2.8
+pandas>=2.2
+numpy
+pyarrow
+lightgbm
+scikit-learn
+requests
+yfinance
