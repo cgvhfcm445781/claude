@@ -3,8 +3,12 @@ name: Swing Daily Picks
 on:
   workflow_dispatch:
   schedule:
-    # 日本時間 平日18:15（J-Quantsの当日株価が出た後）= UTC 09:15 月〜金
-    - cron: '15 9 * * 1-5'
+    # GitHub の定時実行は大きく遅れることがあるので、1日に4回起動する。
+    # 最初に成功した回だけが通知し、2回目以降は「通知済み」で何もせず終わる。
+    - cron: '15 9 * * 1-5'    # 日本時間 平日18:15
+    - cron: '50 10 * * 1-5'   # 19:50
+    - cron: '40 13 * * 1-5'   # 22:40
+    - cron: '30 19 * * 1-5'   # 翌朝 4:30（最後の保険）
 
 permissions:
   contents: write
@@ -28,6 +32,7 @@ jobs:
         env:
           JQUANTS_API_KEY: ${{ secrets.JQUANTS_API_KEY }}
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          SWING_FORCE: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}
         run: python -u swing/daily_picks.py
       - name: 結果をコミット
         if: always()

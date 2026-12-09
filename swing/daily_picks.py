@@ -178,6 +178,13 @@ def main():
     stale = (data.today_jst() - latest).days
     res = evaluate_past(P, cfg)
 
+    # 同じ日の推奨はすでに通知済みなら何もしない（GitHub の定時実行が遅れることがあるので、1日に何回か起動している）
+    notified_p = os.path.join(HERE, 'data', 'notified.json')
+    notified = set(json.load(open(notified_p))) if os.path.exists(notified_p) else set()
+    if latest.strftime('%Y-%m-%d') in notified and not os.environ.get('SWING_FORCE'):
+        print(f"{latest:%Y-%m-%d} の推奨は通知済みのため終了します（再通知は SWING_FORCE=1）")
+        return
+
     ok, rule = regime_ok(df, cfg)
     ranked, latest = score_today(df, cfg)
     top = ranked.head(cfg['top_n']).copy()
@@ -218,6 +225,8 @@ def main():
     if memo:
         lines.append(f"🧠 Claudeの最新の改善メモ: {memo}")
     notify.send('\n'.join(lines))
+    notified.add(latest.strftime('%Y-%m-%d'))
+    json.dump(sorted(notified), open(notified_p, 'w'))
 
     # 記録（同じ日に再実行したら上書き）
     top_rec = pd.DataFrame({
