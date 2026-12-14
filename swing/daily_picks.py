@@ -194,8 +194,11 @@ def main():
     exit_day = nth_trading_day_after(latest, h, days)
 
     lines = [f"📈 **スイング推奨 {latest:%Y-%m-%d} 大引け時点**（買い: {entry_day:%m/%d} 寄り成行）"]
-    if stale > 4:
-        lines.append(f"⚠ 最新の株価データが {latest:%m/%d} のままです（J-Quantsの取得に失敗した可能性）")
+    now = pd.Timestamp.now(tz='Asia/Tokyo').tz_localize(None)
+    past_days = [d for d in days if d <= now.normalize() - (pd.Timedelta(0) if now.hour >= 17 else pd.Timedelta(days=1))]
+    expected = max(past_days) if len(past_days) else latest
+    if latest < expected:
+        lines.append(f"⚠ {expected:%m/%d} の株価がまだ取得できていないため、{latest:%m/%d} 時点の推奨です（少し時間をおいて再実行してください）")
     if not ok:
         lines.append(f"⛔ 地合いフィルター（{rule}）に該当しないため、今日は**見送り推奨**です。参考として上位を表示します。")
     if len(top) == 0:
