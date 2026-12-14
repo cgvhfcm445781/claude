@@ -6,3 +6,4 @@ lightgbm
 scikit-learn
 requests
 yfinance
+tabulate

@@ -26,7 +26,10 @@ def live_summary():
     r = pd.read_csv(p, parse_dates=['date'])
     g = r.groupby('strategy')['ret'].agg(['count', 'mean', lambda x: (x > 0).mean()])
     g.columns = ['件数', '平均', '勝率']
-    return g.to_markdown() if hasattr(g, 'to_markdown') else g.to_string()
+    try:
+        return g.to_markdown()
+    except ImportError:   # tabulate が無い環境でも止まらないように
+        return g.to_string()
 
 
 def main():

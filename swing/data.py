@@ -239,7 +239,9 @@ def update_fin(cli, lookback_days=10, wait=1.1):
     json.dump(sorted(mine), open(done_p, 'w'))
 
 
-def update_margin(cli, lookback_days=21, wait=1.1):
+def update_margin(cli, lookback_days=70, wait=1.1):
+    """信用取引残高。J-Quants は申込日（以前は毎週金曜、最近は営業日ごとの日付もある）ごとに出るので、
+    直近 lookback_days の全営業日を確認し、データがあった日だけ保存する（無かった日は次回また確認）"""
     out = os.path.join(SD, 'margin_daily')
     os.makedirs(out, exist_ok=True)
     have = set(json.load(open(os.path.join(JQ, 'done.json'))).get('margin', [])) if os.path.exists(
@@ -247,16 +249,17 @@ def update_margin(cli, lookback_days=21, wait=1.1):
     done_p = os.path.join(out, 'done.json')
     mine = set(json.load(open(done_p))) if os.path.exists(done_p) else set()
     today = today_jst()
-    for d in pd.bdate_range(today - pd.Timedelta(days=lookback_days), today):
-        if d.weekday() != 4:
-            continue
+    got, errs = [], 0
+    for d in pd.bdate_range(today - pd.Timedelta(days=lookback_days), today - pd.Timedelta(days=1)):
         ds = d.strftime('%Y%m%d')
         if ds in have or ds in mine:
             continue
         try:
             x = cli.get_mkt_margin_interest(date_yyyymmdd=ds)
         except Exception as e:
-            print(f"⚠ 信用残 {ds}: {str(e)[:150]}")
+            errs += 1
+            if errs <= 3:
+                print(f"⚠ 信用残 {ds}: {str(e)[:150]}")
             time.sleep(wait)
             continue
         time.sleep(wait)
@@ -264,7 +267,9 @@ def update_margin(cli, lookback_days=21, wait=1.1):
             x = x.astype({c: 'string' for c in x.columns if x[c].dtype == object})
             x.to_parquet(os.path.join(out, f'{ds}.parquet'), index=False)
             mine.add(ds)
+            got.append(ds)
     json.dump(sorted(mine), open(done_p, 'w'))
+    print(f"J-Quants信用残: 新しく取得 {got}（エラー {errs} 日）")
 
 
 def yf_fallback(codes, have_dates):
