@@ -205,6 +205,8 @@ def main():
         lines.append("今日は条件に合う銘柄がありません（見送り）。")
     elif len(top) < cfg['top_n']:
         lines.append(f"条件に合う銘柄は {len(top)} 銘柄だけです（無理に5銘柄にしません）。")
+    prev_log = pd.read_csv(LOG, dtype={'code': str}, parse_dates=['date']) if os.path.exists(LOG) else pd.DataFrame(
+        columns=['date', 'code', 'exit_day'])
     stop_txt = ex.get('stop')
     for i, (_, r) in enumerate(top.iterrows(), 1):
         c = float(r['raw_close'])
@@ -219,6 +221,12 @@ def main():
             lvl = float(lvl.iloc[0]) if hasattr(lvl, 'iloc') else float(lvl)
             s += f" / 利確指値 +{lvl * 100:.1f}%"
         s += f"\n　売り: {exit_day:%m/%d} 大引売り（{h}営業日目）"
+        held = prev_log[(prev_log['code'] == r['code']) & (pd.to_datetime(prev_log['exit_day'], format='mixed') >= entry_day)
+                        & (prev_log['date'] < latest)] if len(prev_log) else prev_log
+        if len(held):
+            h0 = held.iloc[-1]
+            s += (f"\n　🔁 {pd.Timestamp(h0['date']):%m/%d}の推奨と同じ銘柄（売る日 {pd.Timestamp(h0['exit_day']):%m/%d}）。"
+                  f"保有中なら買い増しせず、そのまま持つ")
         if r.get('days_since_earn', 99) <= 1:
             s += " ・決算発表直後"
         lines.append(s)
