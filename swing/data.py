@@ -164,6 +164,7 @@ def update_prices(cli, lookback_days=20, wait=1.1):
         got.append(ds)
     json.dump(sorted(mine), open(done_p, 'w'))
     print(f"J-Quants株価: 新しく取得 {got}")
+    log_status('prices', {'got': got})
     return got
 
 
@@ -249,7 +250,7 @@ def update_margin(cli, lookback_days=70, wait=1.1):
     done_p = os.path.join(out, 'done.json')
     mine = set(json.load(open(done_p))) if os.path.exists(done_p) else set()
     today = today_jst()
-    got, errs = [], 0
+    got, errs, last_err, empty = [], 0, '', 0
     for d in pd.bdate_range(today - pd.Timedelta(days=lookback_days), today - pd.Timedelta(days=1)):
         ds = d.strftime('%Y%m%d')
         if ds in have or ds in mine:
@@ -258,6 +259,7 @@ def update_margin(cli, lookback_days=70, wait=1.1):
             x = cli.get_mkt_margin_interest(date_yyyymmdd=ds)
         except Exception as e:
             errs += 1
+            last_err = f"{ds}: {type(e).__name__}: {e}"
             if errs <= 3:
                 print(f"⚠ 信用残 {ds}: {str(e)[:150]}")
             time.sleep(wait)
@@ -268,8 +270,11 @@ def update_margin(cli, lookback_days=70, wait=1.1):
             x.to_parquet(os.path.join(out, f'{ds}.parquet'), index=False)
             mine.add(ds)
             got.append(ds)
+        else:
+            empty += 1
     json.dump(sorted(mine), open(done_p, 'w'))
     print(f"J-Quants信用残: 新しく取得 {got}（エラー {errs} 日）")
+    log_status('margin', {'got': got, 'errors': errs, 'last_error': last_err[:300], 'empty_days': empty})
 
 
 def yf_fallback(codes, have_dates):
@@ -317,3 +322,11 @@ def cleanup_yf():
     for f in glob.glob(os.path.join(SD, 'prices_daily', '*_yf.parquet')):
         if os.path.exists(f.replace('_yf.parquet', '.parquet')):
             os.remove(f)
+
+
+def log_status(name, info):
+    """取得の状況を swing/reports/fetch_status.json に残す（Claude の週次分析で原因を調べるため）"""
+    p = os.path.join(ROOT, 'swing', 'reports', 'fetch_status.json')
+    st = json.load(open(p)) if os.path.exists(p) else {}
+    st[name] = {'at': pd.Timestamp.now(tz='Asia/Tokyo').strftime('%Y-%m-%d %H:%M'), **info}
+    json.dump(st, open(p, 'w'), ensure_ascii=False, indent=1)
