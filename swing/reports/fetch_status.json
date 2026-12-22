@@ -1,10 +1,10 @@
 {
  "prices": {
-  "at": "2026-12-23 05:01",
+  "at": "2026-12-23 08:56",
   "got": []
  },
  "margin": {
-  "at": "2026-12-23 05:02",
+  "at": "2026-12-23 08:57",
   "got": [],
   "errors": 48,
   "last_error": "20261222: HTTPError: 403 for url: https://api.jquants.com/v2/markets/margin-interest?date=20261222 body: This API is not available on your subscription.  If you want more data, please check other plans:https://jpx-jquants.com/#dataset",
