@@ -1,13 +1,15 @@
 {
  "prices": {
-  "at": "2026-12-22 10:47",
-  "got": []
+  "at": "2026-12-23 01:43",
+  "got": [
+   "20261222"
+  ]
  },
  "margin": {
-  "at": "2026-12-22 10:48",
+  "at": "2026-12-23 01:44",
   "got": [],
   "errors": 48,
-  "last_error": "20261221: HTTPError: 403 for url: https://api.jquants.com/v2/markets/margin-interest?date=20261221 body: This API is not available on your subscription.  If you want more data, please check other plans:https://jpx-jquants.com/#dataset",
+  "last_error": "20261222: HTTPError: 403 for url: https://api.jquants.com/v2/markets/margin-interest?date=20261222 body: This API is not available on your subscription.  If you want more data, please check other plans:https://jpx-jquants.com/#dataset",
   "empty_days": 0
  }
 }
