@@ -262,6 +262,9 @@ def update_margin(cli, lookback_days=70, wait=1.1):
             last_err = f"{ds}: {type(e).__name__}: {e}"
             if errs <= 3:
                 print(f"⚠ 信用残 {ds}: {str(e)[:150]}")
+            if 'not available on your subscription' in str(e):
+                last_err += '（契約プラン外のため取得を中止）'
+                break   # 今の J-Quants 契約では信用残 API が使えない。全日分叩いても無駄なので止める
             time.sleep(wait)
             continue
         time.sleep(wait)
